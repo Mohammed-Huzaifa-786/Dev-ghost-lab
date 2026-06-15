@@ -1,0 +1,45 @@
+/* Stagger delays for grid children */
+.grid-2 .glass-card:nth-child(1),
+.grid-3 .glass-card:nth-child(1),
+.grid-4 .tech-card:nth-child(1) { transition-delay: 0s; }
+.grid-2 .glass-card:nth-child(2),
+.grid-3 .glass-card:nth-child(2),
+.grid-4 .tech-card:nth-child(2) { transition-delay: 0.08s; }
+.grid-3 .glass-card:nth-child(3),
+.grid-4 .tech-card:nth-child(3) { transition-delay: 0.16s; }
+.grid-4 .tech-card:nth-child(4) { transition-delay: 0.24s; }
+
+/* Glow keyframes */
+@keyframes glowPulse {
+  0%,100% { text-shadow: 0 0 20px rgba(0,212,255,0.5); }
+  50%      { text-shadow: 0 0 50px rgba(0,212,255,0.9); }
+}
+.glow-text { animation: glowPulse 3s ease-in-out infinite; }
+
+/* Float animation */
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50%     { transform: translateY(-8px); }
+}
+.float { animation: float 4s ease-in-out infinite; }
+
+/* Scanline overlay */
+.scanlines::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent, transparent 2px,
+    rgba(0,212,255,0.015) 2px, rgba(0,212,255,0.015) 4px
+  );
+  z-index: 0;
+}
+
+/* Typing cursor blink */
+@keyframes cursor-blink { 0%,100%{opacity:1}50%{opacity:0} }
+
+/* Pipeline step active glow */
+@keyframes stepGlow {
+  0%,100% { box-shadow: 0 0 0 0 rgba(0,255,136,0.4); }
+  50%     { box-shadow: 0 0 0 8px rgba(0,255,136,0); }
+}
+.pipe-step.active { animation: stepGlow 2s infinite; }

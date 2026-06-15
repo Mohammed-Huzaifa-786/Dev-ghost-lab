@@ -1,0 +1,19 @@
+.dash-chart-wrap { margin-top: 10px; }
+.mini-chart { display: flex; align-items: flex-end; gap: 3px; height: 50px; }
+.mini-chart .bar { flex: 1; border-radius: 2px 2px 0 0;
+  transition: height 0.5s ease; min-height: 4px; }
+.mini-chart .bar.blue { background: var(--neon-blue); opacity: 0.7; }
+.mini-chart .bar.green { background: var(--neon-green); opacity: 0.7; }
+.mini-chart .bar.red { background: #ff4d6d; opacity: 0.7; }
+
+.container-status-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.container-row { display: flex; align-items: center; justify-content: space-between;
+  font-size: 0.75rem; font-family: var(--font-mono); }
+.container-name { color: var(--text-muted); }
+.status-badge { padding: 2px 8px; border-radius: 2rem; font-size: 0.68rem; }
+.status-badge.running { background: rgba(0,255,136,0.1); color: var(--neon-green);
+  border: 1px solid rgba(0,255,136,0.3); }
+.status-badge.stopped { background: rgba(255,77,109,0.1); color: #ff4d6d;
+  border: 1px solid rgba(255,77,109,0.3); }
+.status-badge.idle { background: rgba(255,215,0,0.1); color: #ffd700;
+  border: 1px solid rgba(255,215,0,0.3); }

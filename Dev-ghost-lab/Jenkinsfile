@@ -1,0 +1,36 @@
+pipeline {
+  agent any
+  environment {
+    IMAGE_NAME = 'ghost-lab'
+    CONTAINER_NAME = 'ghost-lab-app'
+  }
+  stages {
+    stage('Checkout') {
+      steps { git branch: 'main', url: 'https://github.com/yourusername/ghost-lab.git' }
+    }
+    stage('Install Dependencies') {
+      steps { sh 'npm install' }
+    }
+    stage('Lint & Test') {
+      steps { sh 'echo "No tests configured yet — add Jest here"' }
+    }
+    stage('Docker Build') {
+      steps { sh "docker build -t ${IMAGE_NAME}:latest ." }
+    }
+    stage('Stop Old Container') {
+      steps {
+        sh "docker stop ${CONTAINER_NAME} || true"
+        sh "docker rm ${CONTAINER_NAME} || true"
+      }
+    }
+    stage('Deploy') {
+      steps {
+        sh "docker run -d --name ${CONTAINER_NAME} -p 3000:3000 --env-file .env ${IMAGE_NAME}:latest"
+      }
+    }
+  }
+  post {
+    success { echo 'Ghost Lab deployed successfully.' }
+    failure  { echo 'Pipeline failed. Check logs.' }
+  }
+}

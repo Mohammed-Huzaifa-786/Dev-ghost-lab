@@ -1,0 +1,1635 @@
+cat > /mnt/user-data/outputs/index.html << 'HTMLEOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ghost Lab | Zero-Trust Deception Environment</title>
+  <meta name="description" content="Ghost Lab: A Zero-Trust Deception Environment for Revealing Hidden Malware Behaviour — DevSecOps Project">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    /* ── DESIGN TOKENS ───────────────────── */
+    :root {
+      --black:      #020508;
+      --deep:       #050d12;
+      --surface:    #0a1520;
+      --panel:      #0d1e2c;
+      --border:     #0f3d52;
+      --border-hi:  #155a78;
+      --cyan:       #00e5ff;
+      --cyan-dim:   #00b4cc;
+      --cyan-glow:  rgba(0,229,255,0.15);
+      --green:      #00ff9a;
+      --green-dim:  #00cc7a;
+      --amber:      #ffb700;
+      --red:        #ff3a3a;
+      --red-dim:    #cc2020;
+      --text:       #c8dde8;
+      --text-dim:   #6a8fa5;
+      --text-muted: #3a5a6e;
+      --mono:       'Share Tech Mono', monospace;
+      --display:    'Orbitron', sans-serif;
+      --body:       'Exo 2', sans-serif;
+    }
+
+    /* ── RESET ───────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--black);
+      color: var(--text);
+      font-family: var(--body);
+      font-weight: 300;
+      line-height: 1.7;
+      overflow-x: hidden;
+      cursor: crosshair;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    img { max-width: 100%; }
+
+    /* ── SCANLINE OVERLAY ────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 9999;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.06) 2px,
+        rgba(0,0,0,0.06) 4px
+      );
+    }
+
+    /* ── HEX GRID BG ─────────────────────── */
+    .hex-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    }
+    .hex-bg svg { width: 100%; height: 100%; opacity: 0.06; }
+
+    /* ── SCROLL PROGRESS ─────────────────── */
+    #scroll-progress {
+      position: fixed; top: 0; left: 0; height: 2px; z-index: 10000;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.1s linear;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* ── PARTICLES ───────────────────────── */
+    #particles-canvas {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    }
+
+    /* ── LOADER ──────────────────────────── */
+    #loader {
+      position: fixed; inset: 0; z-index: 99998;
+      background: var(--black);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2rem;
+    }
+    .loader-logo {
+      font-family: var(--display);
+      font-size: clamp(2rem, 8vw, 5rem);
+      font-weight: 900;
+      letter-spacing: 0.3em;
+      color: var(--cyan);
+      text-shadow: 0 0 40px var(--cyan), 0 0 80px rgba(0,229,255,0.3);
+      animation: glitch 3s infinite;
+    }
+    @keyframes glitch {
+      0%,90%,100%   { clip-path: none; transform: translate(0); }
+      91%           { clip-path: inset(20% 0 60% 0); transform: translate(-4px, 2px); }
+      93%           { clip-path: inset(60% 0 10% 0); transform: translate(4px,-2px); }
+      95%           { clip-path: none; transform: translate(-2px, 0); color: var(--green); }
+    }
+    .loader-bar {
+      width: min(400px, 80vw); height: 2px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .loader-bar-fill {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      box-shadow: 0 0 10px var(--cyan);
+      animation: loadfill 2.5s cubic-bezier(0.4,0,0.2,1) forwards;
+    }
+    @keyframes loadfill { to { width: 100%; } }
+    .loader-text {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      color: var(--text-dim);
+      animation: blink-text 0.6s steps(1) infinite;
+    }
+    @keyframes blink-text { 50% { opacity: 0; } }
+    .loader-status {
+      font-family: var(--mono); font-size: 0.65rem;
+      color: var(--text-muted); letter-spacing: 0.15em;
+    }
+
+    /* ── LOGIN OVERLAY ───────────────────── */
+    #login-overlay {
+      position: fixed; inset: 0; z-index: 9997;
+      background: rgba(2,5,8,0.92);
+      backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .login-card {
+      background: var(--panel);
+      border: 1px solid var(--border-hi);
+      padding: 3rem;
+      width: min(420px, 90vw);
+      position: relative;
+      clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
+    }
+    .login-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(0,229,255,0.05) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .login-card h3 {
+      font-family: var(--display); font-size: 1rem;
+      font-weight: 600; letter-spacing: 0.2em;
+      color: var(--cyan); margin-bottom: 2rem;
+      text-align: center;
+    }
+    .login-field { margin-bottom: 1.25rem; }
+    .login-field label {
+      display: block; font-family: var(--mono);
+      font-size: 0.65rem; letter-spacing: 0.15em;
+      color: var(--text-muted); margin-bottom: 0.5rem;
+      text-transform: uppercase;
+    }
+    .login-field input {
+      width: 100%; background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text); font-family: var(--mono);
+      font-size: 0.9rem; padding: 0.75rem 1rem;
+      outline: none; transition: border-color 0.2s;
+    }
+    .login-field input:focus { border-color: var(--cyan); }
+    .login-actions { margin-top: 2rem; }
+    .login-help {
+      text-align: center; font-family: var(--mono);
+      font-size: 0.65rem; color: var(--text-muted);
+      margin-top: 1rem; letter-spacing: 0.1em;
+    }
+
+    /* ── BUTTONS ─────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.75rem 1.75rem;
+      font-family: var(--mono); font-size: 0.75rem;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      cursor: pointer; transition: all 0.2s;
+      border: 1px solid; position: relative; overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: currentColor; opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .btn:hover::after { opacity: 0.08; }
+    .btn-primary {
+      background: transparent; border-color: var(--cyan);
+      color: var(--cyan);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    }
+    .btn-primary:hover { box-shadow: 0 0 20px var(--cyan-glow), inset 0 0 20px var(--cyan-glow); }
+    .btn-outline {
+      background: transparent; border-color: var(--border-hi);
+      color: var(--text-dim);
+    }
+    .btn-outline:hover { border-color: var(--text-dim); color: var(--text); }
+    .btn-green {
+      background: transparent; border-color: var(--green);
+      color: var(--green);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    }
+    .btn-green:hover { box-shadow: 0 0 20px rgba(0,255,154,0.2), inset 0 0 20px rgba(0,255,154,0.08); }
+    .btn-danger {
+      background: transparent; border-color: var(--red);
+      color: var(--red);
+    }
+    .btn-danger:hover { box-shadow: 0 0 20px rgba(255,58,58,0.2); }
+
+    /* ── ALERT POPUP ─────────────────────── */
+    .alert-popup {
+      position: fixed; top: 5rem; right: 1.5rem; z-index: 9000;
+      background: var(--panel); border: 1px solid var(--red);
+      padding: 1.25rem 1.5rem; max-width: 340px;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+      transform: translateX(140%);
+      transition: transform 0.4s cubic-bezier(0.16,1,0.3,1);
+      box-shadow: 0 0 30px rgba(255,58,58,0.2);
+    }
+    .alert-popup.active { transform: translateX(0); }
+    .alert-popup-title {
+      font-family: var(--display); font-size: 0.7rem;
+      font-weight: 700; letter-spacing: 0.2em;
+      color: var(--red); margin-bottom: 0.5rem;
+    }
+    #alert-msg { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); }
+    .alert-popup-close {
+      position: absolute; top: 0.75rem; right: 0.75rem;
+      color: var(--text-muted); cursor: pointer; font-size: 0.8rem;
+    }
+    .alert-popup-close:hover { color: var(--red); }
+
+    /* ── NAVBAR ──────────────────────────── */
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 5000;
+      display: flex; align-items: center; gap: 2rem;
+      padding: 0 2rem; height: 64px;
+      background: rgba(2,5,8,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-family: var(--display); font-size: 1rem;
+      font-weight: 900; letter-spacing: 0.25em;
+      color: var(--cyan);
+      text-shadow: 0 0 20px var(--cyan-glow);
+      white-space: nowrap;
+    }
+    .nav-links {
+      display: flex; list-style: none; gap: 0.25rem;
+      margin: 0 auto;
+    }
+    .nav-links a {
+      font-family: var(--mono); font-size: 0.65rem;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--text-dim); padding: 0.4rem 0.75rem;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+    .nav-links a:hover {
+      color: var(--cyan); border-color: var(--border);
+      background: rgba(0,229,255,0.04);
+    }
+    .nav-status {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-family: var(--mono); font-size: 0.6rem;
+      letter-spacing: 0.15em; color: var(--green);
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse-dot 2s ease infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { box-shadow: 0 0 8px var(--green); opacity: 1; }
+      50%      { box-shadow: 0 0 16px var(--green), 0 0 32px rgba(0,255,154,0.3); opacity: 0.7; }
+    }
+    .hamburger {
+      display: none; flex-direction: column; gap: 5px;
+      background: none; border: none; cursor: pointer;
+      padding: 4px;
+    }
+    .hamburger span {
+      display: block; width: 22px; height: 1.5px;
+      background: var(--text-dim); transition: all 0.3s;
+    }
+
+    /* ── SECTION HELPERS ─────────────────── */
+    section { position: relative; z-index: 2; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 6rem 2rem; }
+    .section-label {
+      font-family: var(--mono); font-size: 0.65rem;
+      letter-spacing: 0.25em; color: var(--cyan-dim);
+      margin-bottom: 1rem; text-transform: uppercase;
+    }
+    .section-title {
+      font-family: var(--display); font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 700; letter-spacing: 0.05em;
+      color: var(--text); margin-bottom: 1rem;
+      line-height: 1.2;
+    }
+    .section-title span { color: var(--cyan); }
+    .section-subtitle {
+      color: var(--text-dim); max-width: 680px;
+      font-size: 1rem; margin-bottom: 3rem; line-height: 1.7;
+    }
+
+    /* ── REVEAL ANIMATION ────────────────── */
+    .reveal {
+      opacity: 0; transform: translateY(24px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* ── HUD CORNER DECO ─────────────────── */
+    .hud-corner {
+      position: absolute; width: 20px; height: 20px;
+      border-color: var(--cyan-dim); border-style: solid;
+    }
+    .hud-corner.tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
+    .hud-corner.tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
+    .hud-corner.bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+    .hud-corner.br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+    /* ── GLASS CARD ──────────────────────── */
+    .glass-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 2rem;
+      position: relative;
+      transition: border-color 0.3s, transform 0.3s;
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    }
+    .glass-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(0,229,255,0.04) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    .glass-card:hover {
+      border-color: var(--border-hi);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 30px rgba(0,229,255,0.08);
+    }
+    .card-icon { font-size: 2rem; margin-bottom: 1rem; }
+    .card-title {
+      font-family: var(--display); font-size: 0.8rem;
+      font-weight: 600; letter-spacing: 0.15em;
+      color: var(--cyan); margin-bottom: 0.75rem;
+    }
+    .card-text { font-size: 0.9rem; color: var(--text-dim); line-height: 1.7; }
+
+    /* ── GRIDS ───────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 1.5rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1.5rem; }
+
+    /* ── HERO ────────────────────────────── */
+    #hero {
+      min-height: 100vh;
+      display: flex; align-items: center;
+      padding-top: 64px;
+      position: relative;
+    }
+    #hero::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 70% 60% at 60% 50%, rgba(0,229,255,0.04) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-content { position: relative; z-index: 2; padding: 4rem 2rem; max-width: 1200px; margin: 0 auto; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.75rem;
+      font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.2em;
+      color: var(--text-muted); border: 1px solid var(--border);
+      padding: 0.5rem 1rem; margin-bottom: 2.5rem;
+    }
+    .hero-title {
+      font-family: var(--display); font-weight: 900;
+      font-size: clamp(4rem, 15vw, 9rem);
+      line-height: 0.9; letter-spacing: -0.02em;
+      margin-bottom: 2rem;
+    }
+    .hero-title .ghost {
+      color: transparent;
+      -webkit-text-stroke: 1px var(--cyan);
+      text-shadow: none;
+      display: block;
+    }
+    .hero-title .lab {
+      color: var(--cyan);
+      text-shadow: 0 0 60px rgba(0,229,255,0.4), 0 0 120px rgba(0,229,255,0.15);
+      display: block;
+    }
+    .hero-subtitle {
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: var(--text-dim); margin-bottom: 1rem;
+      max-width: 600px; font-weight: 300;
+    }
+    .hero-desc { color: var(--text-muted); max-width: 560px; margin-bottom: 2.5rem; font-size: 0.9rem; }
+    .hero-btns { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 3rem; }
+
+    /* ── COUNTERS ────────────────────────── */
+    .counters {
+      display: flex; flex-wrap: wrap; gap: 2rem;
+      padding-top: 3rem; border-top: 1px solid var(--border);
+    }
+    .counter-item {}
+    .counter-val {
+      font-family: var(--display); font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 700; color: var(--cyan);
+      text-shadow: 0 0 20px var(--cyan-glow);
+      line-height: 1;
+    }
+    .counter-label {
+      font-family: var(--mono); font-size: 0.6rem;
+      letter-spacing: 0.2em; color: var(--text-muted);
+      text-transform: uppercase; margin-top: 0.25rem;
+    }
+
+    /* ── TECH CARD ───────────────────────── */
+    .tech-card {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 1.5rem; text-align: center;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+    .tech-card:hover { border-color: var(--cyan-dim); transform: translateY(-4px); }
+    .tech-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .tech-name {
+      font-family: var(--display); font-size: 0.75rem;
+      font-weight: 600; letter-spacing: 0.15em;
+      color: var(--text); margin-bottom: 0.5rem;
+    }
+    .tech-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.6; }
+
+    /* ── ARCHITECTURE DIAGRAM ────────────── */
+    .arch-diagram {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: center; gap: 0; margin-top: 3rem;
+      border: 1px solid var(--border); padding: 2rem;
+      position: relative; background: var(--panel);
+    }
+    .arch-node {
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 1rem 1.25rem; text-align: center; min-width: 90px;
+      position: relative; transition: border-color 0.3s;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+    .arch-node:hover { border-color: var(--cyan); }
+    .arch-node .icon { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .arch-node .label {
+      font-family: var(--display); font-size: 0.6rem;
+      font-weight: 600; letter-spacing: 0.15em; color: var(--cyan);
+    }
+    .arch-node .sublabel { font-size: 0.6rem; color: var(--text-muted); margin-top: 0.15rem; font-family: var(--mono); }
+    .arch-arrow {
+      font-family: var(--mono); color: var(--cyan-dim);
+      font-size: 1.25rem; padding: 0 0.25rem; opacity: 0.6;
+    }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-4px); }
+    }
+    .float { animation: float 3s ease-in-out infinite; }
+
+    /* ── PIPELINE ────────────────────────── */
+    .pipeline {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: center; gap: 0; margin-top: 3rem;
+    }
+    .pipe-step {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 1.25rem; text-align: center; min-width: 80px;
+      transition: border-color 0.3s, background 0.3s;
+      cursor: default;
+    }
+    .pipe-step.active { border-color: var(--cyan); background: rgba(0,229,255,0.05); }
+    .pipe-step:hover { border-color: var(--cyan-dim); }
+    .pipe-icon { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .pipe-label {
+      font-family: var(--mono); font-size: 0.6rem;
+      letter-spacing: 0.1em; color: var(--text-dim);
+    }
+    .pipe-arrow { color: var(--cyan-dim); font-size: 1rem; padding: 0 0.25rem; }
+
+    /* ── DASHBOARD ───────────────────────── */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: auto;
+      gap: 1rem; margin-top: 2rem;
+    }
+    .dash-widget {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 1.5rem; position: relative;
+    }
+    .dash-widget-title {
+      font-family: var(--mono); font-size: 0.6rem;
+      letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--text-muted); margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);
+    }
+    .dash-value {
+      font-family: var(--display); font-size: 2rem;
+      font-weight: 700; margin-bottom: 1rem; line-height: 1;
+    }
+    .dash-value.blue  { color: #00bfff; text-shadow: 0 0 15px rgba(0,191,255,0.4); }
+    .dash-value.green { color: var(--green); text-shadow: 0 0 15px rgba(0,255,154,0.4); }
+    .dash-value.red   { color: var(--red); text-shadow: 0 0 15px rgba(255,58,58,0.4); }
+    .bar-container { display: flex; flex-direction: column; gap: 0.6rem; }
+    .bar-row { display: flex; align-items: center; gap: 0.75rem; font-family: var(--mono); font-size: 0.65rem; color: var(--text-muted); }
+    .bar-row > span:first-child { min-width: 80px; }
+    .bar-track { flex: 1; height: 3px; background: var(--surface); }
+    .bar-fill { height: 100%; transition: width 1s ease; }
+    .bar-fill.blue  { background: #00bfff; box-shadow: 0 0 6px rgba(0,191,255,0.5); }
+    .bar-fill.green { background: var(--green); box-shadow: 0 0 6px rgba(0,255,154,0.5); }
+    .bar-fill.red   { background: var(--red); box-shadow: 0 0 6px rgba(255,58,58,0.5); }
+    .container-status-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .container-row { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 0.7rem; }
+    .container-name { color: var(--text-dim); }
+    .status-badge {
+      font-size: 0.55rem; letter-spacing: 0.15em;
+      padding: 0.2rem 0.5rem; border: 1px solid;
+    }
+    .status-badge.running { color: var(--green); border-color: var(--green); }
+    .status-badge.idle    { color: var(--amber); border-color: var(--amber); }
+    .status-badge.stopped { color: var(--red);   border-color: var(--red); }
+
+    /* log stream */
+    .log-stream {
+      font-family: var(--mono); font-size: 0.7rem;
+      max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.25rem;
+    }
+    .log-stream::-webkit-scrollbar { width: 3px; }
+    .log-stream::-webkit-scrollbar-track { background: var(--surface); }
+    .log-stream::-webkit-scrollbar-thumb { background: var(--border-hi); }
+    .log-line { padding: 0.2rem 0.5rem; }
+    .log-line.info   { color: var(--text-dim); }
+    .log-line.ok     { color: var(--green); }
+    .log-line.warn   { color: var(--amber); }
+    .log-line.alert  { color: var(--red); background: rgba(255,58,58,0.05); }
+
+    /* chart */
+    .mini-chart { display: flex; align-items: flex-end; gap: 3px; height: 80px; }
+    .mini-bar { flex: 1; background: var(--green); opacity: 0.7; min-width: 4px; }
+
+    /* upload/map panels */
+    .dashboard-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    .upload-panel, .map-panel {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 1.5rem;
+    }
+    .upload-title, .map-title {
+      font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--text-muted);
+      margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);
+    }
+    .upload-drop {
+      border: 1px dashed var(--border-hi); padding: 2rem;
+      text-align: center; font-family: var(--mono); font-size: 0.75rem;
+      color: var(--text-muted); cursor: pointer; transition: border-color 0.3s;
+    }
+    .upload-drop:hover { border-color: var(--cyan); color: var(--cyan); }
+    .upload-controls { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+    .threat-meter { flex: 1; }
+    .threat-label { font-family: var(--mono); font-size: 0.6rem; color: var(--text-muted); letter-spacing: 0.1em; margin-bottom: 0.35rem; }
+    .threat-bar { height: 4px; background: var(--surface); }
+    .threat-fill {
+      height: 100%; font-size: 0; transition: width 0.5s ease, background 0.5s;
+    }
+    .threat-fill.low    { width: 15%; background: var(--green); }
+    .threat-fill.medium { width: 50%; background: var(--amber); }
+    .threat-fill.high   { width: 80%; background: var(--red); }
+    .attack-map {
+      height: 160px; background: var(--surface);
+      position: relative; overflow: hidden;
+      border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 0.65rem; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* ── TERMINAL ────────────────────────── */
+    .terminal-window {
+      border: 1px solid var(--border);
+      background: var(--deep);
+      overflow: hidden;
+      box-shadow: 0 0 60px rgba(0,229,255,0.05);
+    }
+    .terminal-header {
+      display: flex; align-items: center;
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1rem; gap: 0.5rem;
+    }
+    .terminal-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .terminal-body {
+      min-height: 360px; max-height: 480px;
+      overflow-y: auto; padding: 1.25rem;
+      font-family: var(--mono); font-size: 0.8rem;
+      line-height: 1.8;
+    }
+    .terminal-body::-webkit-scrollbar { width: 3px; }
+    .terminal-body::-webkit-scrollbar-track { background: var(--deep); }
+    .terminal-body::-webkit-scrollbar-thumb { background: var(--border-hi); }
+    .term-line { color: var(--text-dim); }
+    .term-separator { height: 1px; background: var(--border); margin: 0.75rem 0; }
+    .term-prompt { display: flex; align-items: center; flex-wrap: wrap; }
+    .ph { color: var(--green); }
+    .pp { color: var(--cyan-dim); margin-right: 0.25rem; }
+    .term-input {
+      outline: none; color: var(--text); background: transparent;
+      caret-color: var(--cyan); flex: 1; min-width: 2ch;
+    }
+    .term-output { color: var(--text-dim); white-space: pre-wrap; }
+
+    /* ── STEPS ───────────────────────────── */
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 1.5rem; }
+    .step-card {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 1.75rem; position: relative; overflow: hidden;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+    .step-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--cyan), transparent);
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .step-card:hover { border-color: var(--border-hi); transform: translateY(-3px); }
+    .step-card:hover::before { opacity: 1; }
+    .step-num {
+      font-family: var(--display); font-size: 3rem; font-weight: 900;
+      color: var(--border); line-height: 1; margin-bottom: 0.75rem;
+      letter-spacing: -0.02em;
+    }
+    .step-title {
+      font-family: var(--display); font-size: 0.75rem;
+      font-weight: 600; letter-spacing: 0.1em;
+      color: var(--text); margin-bottom: 0.5rem;
+    }
+    .step-desc { font-size: 0.85rem; color: var(--text-muted); line-height: 1.6; }
+
+    /* ── TEAM ────────────────────────────── */
+    .team-card {
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 2.5rem 2rem; text-align: center;
+      transition: border-color 0.3s, transform 0.3s;
+      clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+    }
+    .team-card:hover { border-color: var(--cyan-dim); transform: translateY(-4px); }
+    .team-avatar { font-size: 3.5rem; margin-bottom: 1rem; }
+    .team-name {
+      font-family: var(--display); font-size: 0.9rem;
+      font-weight: 700; letter-spacing: 0.1em;
+      color: var(--text); margin-bottom: 0.25rem;
+    }
+    .team-role { font-family: var(--mono); font-size: 0.65rem; color: var(--cyan-dim); letter-spacing: 0.1em; margin-bottom: 1.25rem; }
+    .team-skills { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 1.25rem; }
+    .skill-tag {
+      font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em;
+      border: 1px solid var(--border); padding: 0.2rem 0.6rem;
+      color: var(--text-muted);
+    }
+    .team-socials { display: flex; gap: 1rem; justify-content: center; }
+    .team-socials a { color: var(--text-muted); font-size: 1rem; transition: color 0.2s; }
+    .team-socials a:hover { color: var(--cyan); }
+
+    /* ── GALLERY ─────────────────────────── */
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 1rem; }
+    .gallery-item {
+      background: var(--panel); border: 1px solid var(--border);
+      position: relative; overflow: hidden; cursor: pointer;
+      transition: border-color 0.3s;
+    }
+    .gallery-item:hover { border-color: var(--cyan-dim); }
+    .gallery-label {
+      font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.1em;
+      color: var(--text-muted); margin-top: 0.5rem;
+    }
+    .gallery-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,229,255,0.08);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; opacity: 0; transition: opacity 0.3s;
+    }
+    .gallery-item:hover .gallery-overlay { opacity: 1; }
+
+    /* ── LIGHTBOX ────────────────────────── */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 9000;
+      background: rgba(2,5,8,0.95);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    }
+    .lightbox.open { opacity: 1; pointer-events: all; }
+    .lightbox-close {
+      position: absolute; top: 2rem; right: 2rem;
+      background: none; border: none; color: var(--text-muted);
+      font-size: 1.5rem; cursor: pointer;
+    }
+    .lightbox-close:hover { color: var(--cyan); }
+    .lightbox-content { text-align: center; max-width: 600px; padding: 2rem; }
+
+    /* ── CONTACT ─────────────────────────── */
+    .contact-form {
+      max-width: 600px; margin: 0 auto;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 3rem;
+    }
+    .form-group { margin-bottom: 1.5rem; }
+    .form-group label {
+      display: block; font-family: var(--mono);
+      font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--text-muted); margin-bottom: 0.5rem;
+    }
+    .form-group input, .form-group textarea {
+      width: 100%; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text);
+      font-family: var(--mono); font-size: 0.85rem;
+      padding: 0.75rem 1rem; outline: none; transition: border-color 0.2s;
+      resize: vertical;
+    }
+    .form-group input:focus, .form-group textarea:focus { border-color: var(--cyan); }
+    .form-group textarea { min-height: 120px; }
+    #form-msg { margin-top: 1rem; font-family: var(--mono); font-size: 0.75rem; }
+
+    /* ── FOOTER ──────────────────────────── */
+    footer {
+      background: var(--deep); border-top: 1px solid var(--border);
+      padding: 4rem 2rem 2rem; position: relative; z-index: 2;
+    }
+    .footer-grid {
+      display: grid; grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 3rem; max-width: 1200px; margin: 0 auto 3rem;
+    }
+    .footer-brand .name {
+      font-family: var(--display); font-size: 1.2rem;
+      font-weight: 900; letter-spacing: 0.25em; color: var(--cyan);
+      margin-bottom: 1rem;
+    }
+    .footer-brand .tagline {
+      font-family: var(--mono); font-size: 0.7rem; line-height: 1.8;
+      color: var(--text-muted); font-style: italic;
+    }
+    .footer-links h4 {
+      font-family: var(--display); font-size: 0.65rem;
+      font-weight: 600; letter-spacing: 0.2em; color: var(--text-dim);
+      margin-bottom: 1rem;
+    }
+    .footer-links ul { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+    .footer-links a { font-family: var(--mono); font-size: 0.75rem; color: var(--text-muted); transition: color 0.2s; }
+    .footer-links a:hover { color: var(--cyan); }
+    .footer-bottom {
+      max-width: 1200px; margin: 0 auto;
+      padding-top: 2rem; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 0.5rem;
+      font-family: var(--mono); font-size: 0.65rem; color: var(--text-muted);
+      letter-spacing: 0.1em;
+    }
+    .footer-quote { color: var(--text-dim); font-style: italic; }
+
+    /* ── RESPONSIVE ──────────────────────── */
+    @media (max-width: 900px) {
+      .dashboard-grid { grid-template-columns: 1fr 1fr; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+      .dashboard-intro { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .nav-links { display: none; }
+      .nav-links.open {
+        display: flex; flex-direction: column;
+        position: fixed; top: 64px; left: 0; right: 0;
+        background: rgba(2,5,8,0.97); border-bottom: 1px solid var(--border);
+        padding: 1rem;
+      }
+      .hamburger { display: flex; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr; }
+      .arch-diagram { flex-direction: column; }
+      .pipeline { flex-direction: column; }
+      .arch-arrow, .pipe-arrow { transform: rotate(90deg); }
+    }
+    @media (max-width: 520px) {
+      .hero-btns { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Hex Background -->
+<div class="hex-bg">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <pattern id="hex" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="scale(3)">
+        <polygon points="14,1 27,8 27,22 14,29 1,22 1,8" fill="none" stroke="#00e5ff" stroke-width="0.5"/>
+        <polygon points="14,25 27,32 27,46 14,53 1,46 1,32" fill="none" stroke="#00e5ff" stroke-width="0.5"/>
+        <polygon points="0,13 13,6 27,13 27,20 13,27 0,20" fill="none" stroke="#00e5ff" stroke-width="0.3" transform="translate(0,-13)"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#hex)"/>
+  </svg>
+</div>
+
+<!-- Scroll Progress -->
+<div id="scroll-progress"></div>
+
+<!-- Particles Canvas -->
+<canvas id="particles-canvas"></canvas>
+
+<!-- Loader -->
+<div id="loader">
+  <div class="loader-logo">GHOST LAB</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  <div class="loader-text">INITIALIZING SECURE ENVIRONMENT...</div>
+  <div class="loader-status" id="loader-status">LOADING KERNEL MODULES</div>
+</div>
+
+<!-- Login Overlay -->
+<div id="login-overlay" style="display:none;">
+  <div class="login-card">
+    <div class="hud-corner tl"></div>
+    <div class="hud-corner tr"></div>
+    <div class="hud-corner bl"></div>
+    <div class="hud-corner br"></div>
+    <h3>⬡ SECURE SOC ACCESS</h3>
+    <div class="login-field">
+      <label>Username</label>
+      <input id="login-user" type="text" placeholder="admin" autocomplete="username">
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <div class="login-actions">
+      <button class="btn btn-primary" id="login-btn" style="width:100%;justify-content:center">
+        <i class="fas fa-lock-open"></i> AUTHENTICATE
+      </button>
+    </div>
+    <div class="login-help">Use <strong>admin</strong> / <strong>ghost123</strong></div>
+  </div>
+</div>
+
+<!-- Alert Popup -->
+<div class="alert-popup" id="alert-popup">
+  <span class="alert-popup-close" onclick="closeAlert()">✕</span>
+  <div class="alert-popup-title">⚠ THREAT DETECTED</div>
+  <div id="alert-msg">Suspicious process spawned in sandbox-01</div>
+</div>
+
+<!-- ── NAVBAR ─────────────────────────────────── -->
+<nav class="navbar">
+  <div class="nav-logo">⬡ GHOST LAB</div>
+  <button class="hamburger" id="hamburger" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="nav-links" id="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#devops">DevOps</a></li>
+    <li><a href="#dashboard">Dashboard</a></li>
+    <li><a href="#terminal">Terminal</a></li>
+    <li><a href="#team">Team</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    SYSTEM SECURE
+  </div>
+</nav>
+
+<!-- ── HERO ───────────────────────────────────── -->
+<section id="hero">
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="status-dot"></span>
+      DEVSECOPS PROJECT &nbsp;·&nbsp; ZERO-TRUST ARCHITECTURE
+    </div>
+    <h1 class="hero-title">
+      <span class="ghost">GHOST</span>
+      <span class="lab">LAB</span>
+    </h1>
+    <p class="hero-subtitle">A Zero-Trust Deception Environment for Revealing Hidden Malware Behaviour</p>
+    <p class="hero-desc">
+      Leveraging containerized sandboxing, CI/CD automation, and real-time behavioral monitoring
+      to safely expose and analyse advanced malware threats.
+    </p>
+    <div class="hero-btns">
+      <a href="#architecture" class="btn btn-primary"><i class="fas fa-sitemap"></i> View Architecture</a>
+      <a href="#terminal" class="btn btn-outline"><i class="fas fa-terminal"></i> Launch Sandbox</a>
+      <a href="#dashboard" class="btn btn-green"><i class="fas fa-chart-line"></i> View Logs</a>
+    </div>
+    <div class="counters">
+      <div class="counter-item">
+        <div class="counter-val" data-target="1200">0</div>
+        <div class="counter-label">Threats Analysed</div>
+      </div>
+      <div class="counter-item">
+        <div class="counter-val" data-target="8">0</div>
+        <div class="counter-label">Containers Active</div>
+      </div>
+      <div class="counter-item">
+        <div class="counter-val" data-target="99">0</div>
+        <div class="counter-label">% Isolation Rate</div>
+      </div>
+      <div class="counter-item">
+        <div class="counter-val" data-target="24">0</div>
+        <div class="counter-label">Hrs Monitoring</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ABOUT ───────────────────────────────────── -->
+<section id="about">
+  <div class="container">
+    <div class="section-label reveal">// about_project</div>
+    <h2 class="section-title reveal">What is <span>Ghost Lab</span>?</h2>
+    <p class="section-subtitle reveal">
+      Ghost Lab is a controlled, zero-trust sandbox designed for secure dynamic malware analysis.
+      It combines DevSecOps principles with deception technology to safely reveal hidden malware behaviour.
+    </p>
+    <div class="grid-2">
+      <div class="glass-card reveal"><div class="card-icon">🧬</div><div class="card-title">Zero-Trust Architecture</div><div class="card-text">Every process, container, and network call is treated as untrusted by default. No implicit trust is granted, ensuring malware cannot escape the analysis boundary.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🕸️</div><div class="card-title">Deception Environment</div><div class="card-text">Decoy services and honeypot endpoints lure malware into revealing its true behaviour — network calls, registry edits, file drops — without risk to real systems.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🐳</div><div class="card-title">Containerized Isolation</div><div class="card-text">Each malware sample runs in a dedicated Docker container with strict resource limits and network namespaces. Containers are destroyed and rebuilt automatically.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">⚙️</div><div class="card-title">Automated DevSecOps</div><div class="card-text">Jenkins CI/CD pipelines automate container provisioning, sample injection, log collection, and report generation — enabling repeatable, consistent analysis workflows.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PROBLEM STATEMENT ──────────────────────── -->
+<section id="problem" style="background:rgba(0,0,0,0.3)">
+  <div class="container">
+    <div class="section-label reveal">// problem_statement</div>
+    <h2 class="section-title reveal">The <span>Challenge</span></h2>
+    <p class="section-subtitle reveal">Traditional security tools fall short against modern evasive malware. A new approach is needed.</p>
+    <div class="grid-3">
+      <div class="glass-card reveal"><div class="card-icon">🛡️</div><div class="card-title">Antivirus Limitations</div><div class="card-text">Signature-based detection misses polymorphic and zero-day threats. Modern malware actively detects AV environments and stays dormant until it feels safe.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">👻</div><div class="card-title">Hidden Behaviour</div><div class="card-text">Malware delays execution, checks for virtual machines, or waits for specific user actions — preventing analysis in traditional sandboxes and labs.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">⚡</div><div class="card-title">Lateral Movement Risk</div><div class="card-text">Once active, malware can pivot across networks. Without true isolation, even a brief execution window poses catastrophic risk to connected infrastructure.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">📊</div><div class="card-title">Lack of Visibility</div><div class="card-text">Most analysis tools lack real-time behavioural dashboards. Security teams need correlated logs, network captures, and process trees — all at once.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🔁</div><div class="card-title">Manual Processes</div><div class="card-text">Manual sandbox resets are slow and error-prone. Each new sample should trigger a fresh, identical environment automatically — not rely on human intervention.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🔓</div><div class="card-title">No Deception Layer</div><div class="card-text">Most environments lack decoy services. Malware that targets specific protocols or APIs never reveals itself unless those services are present and monitored.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── OBJECTIVES ─────────────────────────────── -->
+<section id="objectives">
+  <div class="container">
+    <div class="section-label reveal">// objectives</div>
+    <h2 class="section-title reveal">Project <span>Objectives</span></h2>
+    <div class="grid-3">
+      <div class="glass-card reveal"><div class="card-icon">🔬</div><div class="card-title">Safe Malware Analysis</div><div class="card-text">Execute known and unknown malware samples in an environment that cannot affect host systems or connected networks.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🧱</div><div class="card-title">Isolated Execution</div><div class="card-text">Enforce process, filesystem, and network isolation using Linux namespaces, cgroups, and Docker security profiles.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">📋</div><div class="card-title">Log Monitoring</div><div class="card-text">Collect syscalls, network flows, and file events through ELK Stack for correlated, queryable threat intelligence.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🎯</div><div class="card-title">Threat Behaviour Detection</div><div class="card-text">Identify C2 callbacks, privilege escalation attempts, persistence mechanisms, and data exfiltration signatures.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🐳</div><div class="card-title">Secure Containers</div><div class="card-text">Each analysis run uses a freshly provisioned container with read-only system layers, dropped Linux capabilities, and seccomp profiles.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🚀</div><div class="card-title">Automated Workflow</div><div class="card-text">Jenkins pipelines automate the full cycle: environment setup, sample injection, monitoring, reporting, and container teardown.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ARCHITECTURE ───────────────────────────── -->
+<section id="architecture" style="background:rgba(0,0,0,0.3)">
+  <div class="container">
+    <div class="section-label reveal">// system_architecture</div>
+    <h2 class="section-title reveal">System <span>Architecture</span></h2>
+    <p class="section-subtitle reveal">A layered, event-driven architecture connecting CI/CD pipelines with isolated sandboxes and a centralised monitoring stack.</p>
+    <div class="arch-diagram reveal" id="arch-diagram">
+      <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+      <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+      <div class="arch-node float"><div class="icon">👤</div><div class="label">User</div><div class="sublabel">Security Analyst</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:0.3s"><div class="icon">⚙️</div><div class="label">Jenkins</div><div class="sublabel">CI/CD Orchestrator</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:0.6s"><div class="icon">🐙</div><div class="label">GitHub</div><div class="sublabel">Source & Config</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:0.9s"><div class="icon">🐳</div><div class="label">Docker</div><div class="sublabel">Container Runtime</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:1.2s"><div class="icon">📡</div><div class="label">Monitor</div><div class="sublabel">ELK + Wireshark</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:1.5s"><div class="icon">📁</div><div class="label">Log Analyzer</div><div class="sublabel">Threat Correlation</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:1.8s"><div class="icon">🔬</div><div class="label">Sandbox</div><div class="sublabel">Isolated Execution</div></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node float" style="animation-delay:2.1s"><div class="icon">🛡️</div><div class="label">Threat Layer</div><div class="sublabel">Detection Engine</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── DEVOPS PIPELINE ────────────────────────── -->
+<section id="devops">
+  <div class="container">
+    <div class="section-label reveal">// devops_pipeline</div>
+    <h2 class="section-title reveal">DevOps <span>Pipeline</span></h2>
+    <p class="section-subtitle reveal">End-to-end automation from code commit to containerized deployment and threat reporting.</p>
+    <div class="pipeline reveal" id="pipeline">
+      <div class="pipe-step active"><div class="pipe-icon">🐙</div><div class="pipe-label">GitHub</div></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><div class="pipe-icon">⚙️</div><div class="pipe-label">Jenkins</div></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><div class="pipe-icon">🔨</div><div class="pipe-label">Docker Build</div></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><div class="pipe-icon">🚀</div><div class="pipe-label">Deploy</div></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><div class="pipe-icon">📡</div><div class="pipe-label">Monitor</div></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><div class="pipe-icon">📋</div><div class="pipe-label">Log Analysis</div></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><div class="pipe-icon">🔔</div><div class="pipe-label">Alert</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TECHNOLOGIES ───────────────────────────── -->
+<section id="technologies" style="background:rgba(0,0,0,0.3)">
+  <div class="container">
+    <div class="section-label reveal">// technologies_used</div>
+    <h2 class="section-title reveal">Tech <span>Stack</span></h2>
+    <div class="grid-4">
+      <div class="tech-card reveal"><div class="tech-icon">🐳</div><div class="tech-name">Docker</div><div class="tech-desc">Container isolation with seccomp profiles and read-only layers for secure execution environments.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">⚙️</div><div class="tech-name">Jenkins</div><div class="tech-desc">Automated CI/CD pipelines for environment provisioning, test execution, and deployment.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">🐙</div><div class="tech-name">GitHub</div><div class="tech-desc">Version control, branch protection, and webhook triggers for automated pipeline execution.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">🐧</div><div class="tech-name">Linux</div><div class="tech-desc">Namespace isolation, cgroups resource control, and AppArmor security policies.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">📊</div><div class="tech-name">ELK Stack</div><div class="tech-desc">Elasticsearch, Logstash, and Kibana for centralised log ingestion, storage, and visualisation.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">🦈</div><div class="tech-name">Wireshark</div><div class="tech-desc">Deep packet inspection and network capture for detecting C2 callbacks and data exfiltration.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">🐍</div><div class="tech-name">Python</div><div class="tech-desc">Malware sample injection scripts, log parsers, and alert generation automation.</div></div>
+      <div class="tech-card reveal"><div class="tech-icon">🟩</div><div class="tech-name">Node.js</div><div class="tech-desc">Express backend for the web portal, REST APIs for dashboard data, and WebSocket log streaming.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES ───────────────────────────────── -->
+<section id="features">
+  <div class="container">
+    <div class="section-label reveal">// features</div>
+    <h2 class="section-title reveal">Platform <span>Features</span></h2>
+    <div class="grid-4">
+      <div class="glass-card reveal"><div class="card-icon">📡</div><div class="card-title">Real-Time Monitoring</div><div class="card-text">Live syscall, network, and process event streams with sub-second latency.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🔒</div><div class="card-title">Zero-Trust Security</div><div class="card-text">Deny-by-default network policies and mandatory access controls on every layer.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🧱</div><div class="card-title">Container Isolation</div><div class="card-text">Full filesystem, PID, network, and IPC namespace separation per analysis run.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🎭</div><div class="card-title">Threat Simulation</div><div class="card-text">Built-in deception services simulating SMB, DNS, HTTP targets to provoke malware activity.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">📋</div><div class="card-title">Log Analysis</div><div class="card-text">Correlated event timeline from kernel-level syscalls to application-layer requests.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🔔</div><div class="card-title">Alert System</div><div class="card-text">YARA-rule and heuristic-based alerts with severity scoring and notification routing.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🚀</div><div class="card-title">Auto Deployment</div><div class="card-text">Jenkins pipelines rebuild and redeploy sandbox containers in under 90 seconds.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">📊</div><div class="card-title">Dashboard Monitoring</div><div class="card-text">Single-pane view of CPU, memory, network traffic, container health, and threat score.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── LIVE DASHBOARD ─────────────────────────── -->
+<section id="dashboard" style="background:rgba(0,0,0,0.4)">
+  <div class="container">
+    <div class="section-label reveal">// live_monitoring</div>
+    <h2 class="section-title reveal">Live <span>Dashboard</span></h2>
+    <p class="section-subtitle reveal">Simulated real-time metrics from the Ghost Lab monitoring stack.</p>
+
+    <div class="dashboard-intro reveal">
+      <div class="upload-panel">
+        <div class="upload-title">Malware Sample Upload</div>
+        <div id="upload-drop" class="upload-drop">Drag &amp; drop file here or click to browse</div>
+        <div class="upload-controls">
+          <button class="btn btn-outline" id="scan-btn"><i class="fas fa-search"></i> Scan File</button>
+          <div class="threat-meter">
+            <div class="threat-label">THREAT LEVEL</div>
+            <div class="threat-bar"><div id="threat-fill" class="threat-fill low"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="map-panel">
+        <div class="map-title">Geo Attack Map</div>
+        <div id="attack-map" class="attack-map">
+          <canvas id="map-canvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid reveal">
+      <!-- CPU -->
+      <div class="dash-widget">
+        <div class="dash-widget-title">CPU Usage</div>
+        <div class="dash-value blue" id="cpu-val">72%</div>
+        <div class="bar-container">
+          <div class="bar-row"><span>Core 0</span><div class="bar-track"><div class="bar-fill blue" id="cpu-0" style="width:72%"></div></div></div>
+          <div class="bar-row"><span>Core 1</span><div class="bar-track"><div class="bar-fill blue" id="cpu-1" style="width:55%"></div></div></div>
+          <div class="bar-row"><span>Core 2</span><div class="bar-track"><div class="bar-fill blue" id="cpu-2" style="width:88%"></div></div></div>
+          <div class="bar-row"><span>Core 3</span><div class="bar-track"><div class="bar-fill blue" id="cpu-3" style="width:41%"></div></div></div>
+        </div>
+      </div>
+      <!-- Network -->
+      <div class="dash-widget">
+        <div class="dash-widget-title">Network Traffic</div>
+        <div class="dash-value green" id="net-val">2.4 MB/s</div>
+        <div class="mini-chart" id="net-chart"></div>
+      </div>
+      <!-- Containers -->
+      <div class="dash-widget">
+        <div class="dash-widget-title">Container Status</div>
+        <div class="dash-value blue" id="cont-val">8</div>
+        <div class="container-status-list">
+          <div class="container-row"><span class="container-name">sandbox-01</span><span class="status-badge running">RUNNING</span></div>
+          <div class="container-row"><span class="container-name">sandbox-02</span><span class="status-badge running">RUNNING</span></div>
+          <div class="container-row"><span class="container-name">elk-stack</span><span class="status-badge running">RUNNING</span></div>
+          <div class="container-row"><span class="container-name">monitor-agent</span><span class="status-badge idle">IDLE</span></div>
+          <div class="container-row"><span class="container-name">deception-svc</span><span class="status-badge running">RUNNING</span></div>
+        </div>
+      </div>
+      <!-- Threats -->
+      <div class="dash-widget">
+        <div class="dash-widget-title">Threat Alerts</div>
+        <div class="dash-value red" id="threat-val">3</div>
+        <div class="bar-container">
+          <div class="bar-row"><span>Critical</span><div class="bar-track"><div class="bar-fill red" style="width:30%"></div></div></div>
+          <div class="bar-row"><span>High</span><div class="bar-track"><div class="bar-fill red" style="width:50%"></div></div></div>
+          <div class="bar-row"><span>Medium</span><div class="bar-track"><div class="bar-fill blue" style="width:70%"></div></div></div>
+          <div class="bar-row"><span>Low</span><div class="bar-track"><div class="bar-fill green" style="width:90%"></div></div></div>
+        </div>
+      </div>
+      <!-- Log Stream -->
+      <div class="dash-widget" style="grid-column:span 2">
+        <div class="dash-widget-title">Live Log Stream</div>
+        <div class="log-stream" id="log-stream">
+          <div class="log-line info">[INFO ] 14:23:01 — sandbox-01 spawned | PID 2847</div>
+          <div class="log-line ok">[OK   ] 14:23:03 — Container health check passed</div>
+          <div class="log-line warn">[WARN ] 14:23:07 — Unusual outbound DNS query detected</div>
+          <div class="log-line alert">[ALERT] 14:23:12 — Process attempted privilege escalation</div>
+          <div class="log-line info">[INFO ] 14:23:15 — Wireshark capture buffer: 1.2 MB</div>
+          <div class="log-line ok">[OK   ] 14:23:19 — Logs forwarded to Elasticsearch</div>
+        </div>
+      </div>
+      <!-- Suspicious Activity -->
+      <div class="dash-widget" style="grid-column:span 2">
+        <div class="dash-widget-title">Suspicious Activity Detection</div>
+        <div class="bar-container">
+          <div class="bar-row"><span>C2 Callbacks</span><div class="bar-track"><div class="bar-fill red" style="width:40%"></div></div><span>2</span></div>
+          <div class="bar-row"><span>File Drops</span><div class="bar-track"><div class="bar-fill red" style="width:55%"></div></div><span>5</span></div>
+          <div class="bar-row"><span>Registry Edits</span><div class="bar-track"><div class="bar-fill blue" style="width:25%"></div></div><span>1</span></div>
+          <div class="bar-row"><span>Port Scans</span><div class="bar-track"><div class="bar-fill red" style="width:70%"></div></div><span>8</span></div>
+          <div class="bar-row"><span>Priv. Escalation</span><div class="bar-track"><div class="bar-fill red" style="width:20%"></div></div><span>1</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TERMINAL ───────────────────────────────── -->
+<section id="terminal">
+  <div class="container">
+    <div class="section-label reveal">// terminal_simulation</div>
+    <h2 class="section-title reveal">Sandbox <span>Terminal</span></h2>
+    <div class="terminal-window reveal">
+      <div class="terminal-header">
+        <div class="terminal-dot" style="background:#ff5f57"></div>
+        <div class="terminal-dot" style="background:#febc2e"></div>
+        <div class="terminal-dot" style="background:#28c840"></div>
+        <span style="margin-left:1rem;font-size:0.7rem;font-family:var(--mono);color:var(--text-muted)">
+          ghost-lab — bash — sandbox-01
+        </span>
+      </div>
+      <div class="terminal-body" id="terminal-output"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── GALLERY ────────────────────────────────── -->
+<section id="gallery" style="background:rgba(0,0,0,0.3)">
+  <div class="container">
+    <div class="section-label reveal">// screenshots</div>
+    <h2 class="section-title reveal">Project <span>Gallery</span></h2>
+    <div class="gallery-grid reveal">
+      <div class="gallery-item" onclick="openLightbox('Docker container overview — running Ghost Lab sandbox instances')"><div style="text-align:center;padding:2rem"><div style="font-size:3rem">🐳</div><div class="gallery-label">Docker Overview</div></div><div class="gallery-overlay">🔍</div></div>
+      <div class="gallery-item" onclick="openLightbox('Jenkins pipeline — build, test, and deploy stages for Ghost Lab')"><div style="text-align:center;padding:2rem"><div style="font-size:3rem">⚙️</div><div class="gallery-label">Jenkins Pipeline</div></div><div class="gallery-overlay">🔍</div></div>
+      <div class="gallery-item" onclick="openLightbox('Kibana dashboard — live threat event timeline and log visualisations')"><div style="text-align:center;padding:2rem"><div style="font-size:3rem">📊</div><div class="gallery-label">Kibana Dashboard</div></div><div class="gallery-overlay">🔍</div></div>
+      <div class="gallery-item" onclick="openLightbox('Terminal output — malware sample injected into sandbox-01')"><div style="text-align:center;padding:2rem"><div style="font-size:3rem">💻</div><div class="gallery-label">Terminal Output</div></div><div class="gallery-overlay">🔍</div></div>
+      <div class="gallery-item" onclick="openLightbox('Wireshark capture — C2 beacon traffic isolated within container network')"><div style="text-align:center;padding:2rem"><div style="font-size:3rem">🦈</div><div class="gallery-label">Wireshark Capture</div></div><div class="gallery-overlay">🔍</div></div>
+      <div class="gallery-item" onclick="openLightbox('Security log analysis — correlated events from ELK showing threat timeline')"><div style="text-align:center;padding:2rem"><div style="font-size:3rem">📋</div><div class="gallery-label">Security Logs</div></div><div class="gallery-overlay">🔍</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <div class="lightbox-content">
+    <div style="font-size:4rem;margin-bottom:1rem">🖼️</div>
+    <p id="lightbox-caption" style="color:var(--text-dim);font-size:0.9rem;line-height:1.6;font-family:var(--mono)"></p>
+    <p style="margin-top:1rem;font-size:0.7rem;color:var(--text-muted);font-family:var(--mono)">Replace placeholders with actual screenshots in /public/images/screenshots/</p>
+  </div>
+</div>
+
+<!-- ── IMPLEMENTATION STEPS ───────────────────── -->
+<section id="steps">
+  <div class="container">
+    <div class="section-label reveal">// implementation</div>
+    <h2 class="section-title reveal">Implementation <span>Steps</span></h2>
+    <div class="steps-grid">
+      <div class="step-card reveal"><div class="step-num">01</div><div class="step-title">Setup GitHub Repository</div><div class="step-desc">Initialise repo with Dockerfiles, Jenkinsfile, and environment configs. Enable branch protection rules.</div></div>
+      <div class="step-card reveal"><div class="step-num">02</div><div class="step-title">Configure Jenkins</div><div class="step-desc">Install Docker and GitHub plugins. Connect webhooks for auto-triggered builds on every push.</div></div>
+      <div class="step-card reveal"><div class="step-num">03</div><div class="step-title">Build Docker Container</div><div class="step-desc">Build sandbox image with seccomp profiles, dropped capabilities, and read-only root filesystem.</div></div>
+      <div class="step-card reveal"><div class="step-num">04</div><div class="step-title">Deploy Sandbox</div><div class="step-desc">Run containers with isolated network namespaces. Deception services start on predefined ports.</div></div>
+      <div class="step-card reveal"><div class="step-num">05</div><div class="step-title">Enable Monitoring</div><div class="step-desc">Start Filebeat agents, configure Logstash pipelines, and verify Kibana index patterns are live.</div></div>
+      <div class="step-card reveal"><div class="step-num">06</div><div class="step-title">Analyse Logs</div><div class="step-desc">Query Elasticsearch for MITRE ATT&amp;CK technique indicators. Build correlation dashboards in Kibana.</div></div>
+      <div class="step-card reveal"><div class="step-num">07</div><div class="step-title">Detect Suspicious Behaviour</div><div class="step-desc">Trigger YARA rules on running processes. Alert on anomalous network destinations and syscall patterns.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ADVANTAGES ─────────────────────────────── -->
+<section id="advantages" style="background:rgba(0,0,0,0.3)">
+  <div class="container">
+    <div class="section-label reveal">// advantages</div>
+    <h2 class="section-title reveal">Why <span>Ghost Lab</span>?</h2>
+    <div class="grid-3">
+      <div class="glass-card reveal"><div class="card-icon">🛡️</div><div class="card-title">Improved Security</div><div class="card-text">Zero-trust policies ensure no malware can escape, pivot, or communicate with real infrastructure.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🔬</div><div class="card-title">Safe Analysis</div><div class="card-text">Analysts interact with the dashboard, never the sample directly — complete separation of concern.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🤖</div><div class="card-title">Automated Deployment</div><div class="card-text">Fresh sandbox in under 90 seconds. No manual environment resets or configuration drift.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">⚡</div><div class="card-title">Reduced System Risk</div><div class="card-text">Container destruction removes all malware artefacts completely — no residual persistence.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">👁️</div><div class="card-title">Better Visibility</div><div class="card-text">Correlated kernel, network, and application events give a complete behavioural timeline.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🔄</div><div class="card-title">DevSecOps Workflow</div><div class="card-text">Security is baked into CI/CD — not bolted on. Each pipeline run is a complete analysis cycle.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FUTURE SCOPE ───────────────────────────── -->
+<section id="future">
+  <div class="container">
+    <div class="section-label reveal">// future_scope</div>
+    <h2 class="section-title reveal">Future <span>Roadmap</span></h2>
+    <div class="grid-3">
+      <div class="glass-card reveal"><div class="card-icon">🧠</div><div class="card-title">AI Malware Detection</div><div class="card-text">Train ML models on behavioural feature vectors to classify threats without static signatures.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">☁️</div><div class="card-title">Cloud Deployment</div><div class="card-text">Deploy Ghost Lab on AWS/GCP with auto-scaling sandbox pools for high-volume analysis.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">⎈</div><div class="card-title">Kubernetes Integration</div><div class="card-text">Migrate to Kubernetes for orchestrated multi-tenant sandbox isolation with network policies.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">📱</div><div class="card-title">Real-Time Alerts</div><div class="card-text">Push notifications via Slack, PagerDuty, and email with structured threat intelligence reports.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🤖</div><div class="card-title">ML Threat Analysis</div><div class="card-text">Unsupervised clustering to detect novel malware families from behavioural similarity.</div></div>
+      <div class="glass-card reveal"><div class="card-icon">🌐</div><div class="card-title">Threat Intelligence Feed</div><div class="card-text">Integrate with MISP and VirusTotal APIs to enrich indicators with global threat context.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TEAM ───────────────────────────────────── -->
+<section id="team" style="background:rgba(0,0,0,0.3)">
+  <div class="container">
+    <div class="section-label reveal">// team</div>
+    <h2 class="section-title reveal">Meet the <span>Team</span></h2>
+    <div class="grid-3">
+      <div class="team-card reveal">
+        <div class="team-avatar">👨‍💻</div>
+        <div class="team-name">Your Name</div>
+        <div class="team-role">Lead Developer · DevOps Engineer</div>
+        <div class="team-skills"><span class="skill-tag">Docker</span><span class="skill-tag">Jenkins</span><span class="skill-tag">Python</span><span class="skill-tag">Linux</span></div>
+        <div class="team-socials"><a href="#"><i class="fab fa-github"></i></a><a href="#"><i class="fab fa-linkedin"></i></a><a href="#"><i class="fas fa-envelope"></i></a></div>
+      </div>
+      <div class="team-card reveal">
+        <div class="team-avatar">👩‍💻</div>
+        <div class="team-name">Team Member 2</div>
+        <div class="team-role">Security Engineer · Analyst</div>
+        <div class="team-skills"><span class="skill-tag">ELK Stack</span><span class="skill-tag">Wireshark</span><span class="skill-tag">YARA</span><span class="skill-tag">SIEM</span></div>
+        <div class="team-socials"><a href="#"><i class="fab fa-github"></i></a><a href="#"><i class="fab fa-linkedin"></i></a><a href="#"><i class="fas fa-envelope"></i></a></div>
+      </div>
+      <div class="team-card reveal">
+        <div class="team-avatar">🧑‍💻</div>
+        <div class="team-name">Team Member 3</div>
+        <div class="team-role">Backend Developer · Automation</div>
+        <div class="team-skills"><span class="skill-tag">Node.js</span><span class="skill-tag">GitHub</span><span class="skill-tag">Bash</span><span class="skill-tag">CI/CD</span></div>
+        <div class="team-socials"><a href="#"><i class="fab fa-github"></i></a><a href="#"><i class="fab fa-linkedin"></i></a><a href="#"><i class="fas fa-envelope"></i></a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CONTACT ────────────────────────────────── -->
+<section id="contact">
+  <div class="container">
+    <div class="section-label reveal" style="text-align:center">// contact</div>
+    <h2 class="section-title reveal" style="text-align:center">Get in <span>Touch</span></h2>
+    <div class="contact-form reveal">
+      <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+      <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+      <div class="form-group"><label>Your Name</label><input type="text" id="f-name" placeholder="John Doe" autocomplete="name"></div>
+      <div class="form-group"><label>Email Address</label><input type="email" id="f-email" placeholder="john@example.com" autocomplete="email"></div>
+      <div class="form-group"><label>Message</label><textarea id="f-msg" placeholder="Your message about Ghost Lab..."></textarea></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="submitForm()">
+        <i class="fas fa-paper-plane"></i> Send Message
+      </button>
+      <div id="form-msg"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ─────────────────────────────────── -->
+<footer>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <div class="name">⬡ GHOST LAB</div>
+      <div class="tagline">"In the realm of cybersecurity,<br>visibility is the only immunity."</div>
+    </div>
+    <div class="footer-links">
+      <h4>Navigation</h4>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#devops">DevOps Pipeline</a></li>
+        <li><a href="#dashboard">Dashboard</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="footer-links">
+      <h4>Technologies</h4>
+      <ul>
+        <li><a href="#">Docker</a></li>
+        <li><a href="#">Jenkins</a></li>
+        <li><a href="#">ELK Stack</a></li>
+        <li><a href="#">Wireshark</a></li>
+        <li><a href="#">GitHub</a></li>
+      </ul>
+    </div>
+    <div class="footer-links">
+      <h4>Project Links</h4>
+      <ul>
+        <li><a href="https://github.com" target="_blank"><i class="fab fa-github"></i> GitHub Repository</a></li>
+        <li><a href="#team">Team</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-quote">"The best malware defence is understanding malware behaviour."</div>
+    <div>© 2025 Ghost Lab Project · Built with DevSecOps principles · All rights reserved</div>
+  </div>
+</footer>
+
+<!-- Third-party -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Ghost Lab Modules — kept as external references -->
+<script src="/js/loader.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/scan.js"></script>
+<script src="/js/live-logs.js"></script>
+<script src="/js/metrics.js"></script>
+<script src="/js/charts.js"></script>
+<script src="/js/alerts.js"></script>
+<script src="/js/map.js"></script>
+<script src="/js/containers.js"></script>
+<script src="/js/terminal-adv.js"></script>
+<script src="/js/sound.js"></script>
+<script src="/js/main.js"></script>
+<script src="/js/terminal.js"></script>
+<script src="/js/dashboard.js"></script>
+<script src="/js/pipeline.js"></script>
+<script src="/js/gallery.js"></script>
+
+<script>
+/* ── INLINE FALLBACK UI LOGIC ─────────────────────
+   Runs when external modules haven't loaded yet.
+   Your external JS files take priority.
+─────────────────────────────────────────────────── */
+
+/* Loader */
+(function(){
+  const statuses = [
+    'LOADING KERNEL MODULES','MOUNTING NAMESPACES',
+    'INITIALIZING CGROUPS','STARTING DECEPTION SERVICES',
+    'ESTABLISHING SECURE CHANNEL','READY'
+  ];
+  let i = 0;
+  const el = document.getElementById('loader-status');
+  const iv = setInterval(() => {
+    if (!el || i >= statuses.length){ clearInterval(iv); return; }
+    el.textContent = statuses[i++];
+  }, 400);
+  setTimeout(() => {
+    const loader = document.getElementById('loader');
+    if (loader) { loader.style.opacity = '0'; loader.style.transition = 'opacity 0.6s'; setTimeout(() => loader.remove(), 600); }
+  }, 2600);
+})();
+
+/* Scroll progress */
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+  const el = document.getElementById('scroll-progress');
+  if (el) el.style.width = pct + '%';
+}, { passive: true });
+
+/* Reveal observer */
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach((e, i) => {
+    if (e.isIntersecting) {
+      e.target.style.transitionDelay = (i * 0.06) + 's';
+      e.target.classList.add('in');
+    }
+  });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+
+/* Hamburger */
+document.getElementById('hamburger')?.addEventListener('click', () => {
+  document.getElementById('nav-links')?.classList.toggle('open');
+});
+
+/* Counters */
+const counterObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    const el = e.target;
+    const target = +el.dataset.target;
+    let val = 0;
+    const step = Math.ceil(target / 60);
+    const iv = setInterval(() => {
+      val = Math.min(val + step, target);
+      el.textContent = val.toLocaleString();
+      if (val >= target) clearInterval(iv);
+    }, 20);
+    counterObs.unobserve(el);
+  });
+}, { threshold: 0.5 });
+document.querySelectorAll('.counter-val').forEach(el => counterObs.observe(el));
+
+/* Mini network chart */
+(function(){
+  const chart = document.getElementById('net-chart');
+  if (!chart) return;
+  for (let i = 0; i < 20; i++) {
+    const b = document.createElement('div');
+    b.className = 'mini-bar';
+    b.style.height = (20 + Math.random() * 80) + '%';
+    b.style.opacity = 0.4 + Math.random() * 0.6;
+    chart.appendChild(b);
+  }
+})();
+
+/* Pipeline animation */
+(function(){
+  const steps = document.querySelectorAll('.pipe-step');
+  if (!steps.length) return;
+  let active = 0;
+  setInterval(() => {
+    steps[active].classList.remove('active');
+    active = (active + 1) % steps.length;
+    steps[active].classList.add('active');
+  }, 1200);
+})();
+
+/* CPU bars live update */
+setInterval(() => {
+  const cores = [
+    document.getElementById('cpu-0'),
+    document.getElementById('cpu-1'),
+    document.getElementById('cpu-2'),
+    document.getElementById('cpu-3'),
+  ];
+  let total = 0;
+  cores.forEach(c => {
+    if (!c) return;
+    const w = 20 + Math.random() * 75;
+    total += w;
+    c.style.width = w + '%';
+  });
+  const avg = document.getElementById('cpu-val');
+  if (avg) avg.textContent = Math.round(total / cores.length) + '%';
+}, 2000);
+
+/* Net value live */
+setInterval(() => {
+  const el = document.getElementById('net-val');
+  if (el) el.textContent = (Math.random() * 4 + 0.5).toFixed(1) + ' MB/s';
+}, 2500);
+
+/* Log stream */
+(function(){
+  const stream = document.getElementById('log-stream');
+  if (!stream) return;
+  const logs = [
+    ['info',  () => `[INFO ] ${ts()} — Filebeat agent heartbeat OK`],
+    ['ok',    () => `[OK   ] ${ts()} — Container health check passed`],
+    ['warn',  () => `[WARN ] ${ts()} — Outbound DNS query to suspicious TLD`],
+    ['alert', () => `[ALERT] ${ts()} — Privilege escalation attempt blocked`],
+    ['info',  () => `[INFO ] ${ts()} — Syscall capture buffer: ${(Math.random()*3+0.5).toFixed(1)} MB`],
+    ['warn',  () => `[WARN ] ${ts()} — Unexpected child process in sandbox-01`],
+    ['ok',    () => `[OK   ] ${ts()} — Logs forwarded to Elasticsearch index`],
+    ['alert', () => `[ALERT] ${ts()} — C2 callback attempt detected on port 443`],
+  ];
+  function ts() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+  }
+  let idx = 0;
+  setInterval(() => {
+    const [cls, fn] = logs[idx++ % logs.length];
+    const line = document.createElement('div');
+    line.className = `log-line ${cls}`;
+    line.textContent = fn();
+    stream.appendChild(line);
+    while (stream.children.length > 20) stream.removeChild(stream.firstChild);
+    stream.scrollTop = stream.scrollHeight;
+  }, 3000);
+})();
+
+/* Alert popup */
+let alertTimer;
+function showAlert(msg) {
+  const p = document.getElementById('alert-popup');
+  const m = document.getElementById('alert-msg');
+  if (!p || !m) return;
+  m.textContent = msg;
+  p.classList.add('active');
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(closeAlert, 5000);
+}
+function closeAlert() {
+  document.getElementById('alert-popup')?.classList.remove('active');
+}
+window.closeAlert = closeAlert;
+
+const alertMsgs = [
+  'Suspicious process spawned in sandbox-01',
+  'C2 callback detected — destination blocked',
+  'Privilege escalation attempt on PID 3142',
+  'Unusual DNS query to external TLD detected',
+  'File drop attempt in /tmp — quarantined',
+];
+let alertIdx = 0;
+setTimeout(() => showAlert(alertMsgs[0]), 6000);
+setInterval(() => showAlert(alertMsgs[++alertIdx % alertMsgs.length]), 18000);
+
+/* Lightbox */
+function openLightbox(caption) {
+  document.getElementById('lightbox-caption').textContent = caption;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+window.openLightbox = openLightbox;
+window.closeLightbox = closeLightbox;
+document.getElementById('lightbox')?.addEventListener('click', function(e){ if(e.target===this) closeLightbox(); });
+
+/* Contact form */
+function submitForm() {
+  const n = document.getElementById('f-name')?.value.trim();
+  const e = document.getElementById('f-email')?.value.trim();
+  const m = document.getElementById('f-msg')?.value.trim();
+  const out = document.getElementById('form-msg');
+  if (!out) return;
+  if (!n || !e || !m) {
+    out.style.color = 'var(--red)';
+    out.textContent = '// ERROR: All fields required.';
+    return;
+  }
+  out.style.color = 'var(--green)';
+  out.textContent = '// MESSAGE TRANSMITTED SUCCESSFULLY';
+}
+window.submitForm = submitForm;
+
+/* Scan button */
+document.getElementById('scan-btn')?.addEventListener('click', () => {
+  const fill = document.getElementById('threat-fill');
+  if (!fill) return;
+  const levels = ['low','medium','high'];
+  const level = levels[Math.floor(Math.random()*3)];
+  fill.className = 'threat-fill ' + level;
+  setTimeout(() => showAlert('Scan complete — threat level: ' + level.toUpperCase()), 800);
+});
+
+/* Particles */
+(function(){
+  const canvas = document.getElementById('particles-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W, H, particles;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function init() {
+    resize();
+    particles = Array.from({ length: 60 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.5 + 0.3,
+      alpha: Math.random() * 0.4 + 0.1,
+    }));
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+      if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0,229,255,${p.alpha})`;
+      ctx.fill();
+    });
+    // lines
+    particles.forEach((a, i) => {
+      particles.slice(i+1).forEach(b => {
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.sqrt(dx*dx + dy*dy);
+        if (d < 130) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(0,229,255,${0.06 * (1 - d/130)})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      });
+    });
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize, { passive: true });
+  init(); draw();
+})();
+</script>
+</body>
+</html>
